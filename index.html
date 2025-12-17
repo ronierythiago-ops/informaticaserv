@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>Registro de Servicos</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#f4f6f8; padding:20px; }
+    h1 { margin-bottom:10px; }
+    form, .relatorio { background:#fff; padding:15px; border-radius:6px; box-shadow:0 2px 6px rgba(0,0,0,.1); margin-bottom:20px; }
+    label { display:block; margin-top:10px; }
+    input, textarea, button { width:100%; padding:8px; margin-top:5px; }
+    button { background:#2563eb; color:#fff; border:none; border-radius:4px; cursor:pointer; margin-top:10px; }
+    button:hover { background:#1e40af; }
+    table { width:100%; border-collapse:collapse; margin-top:15px; }
+    th, td { border:1px solid #ccc; padding:8px; text-align:left; }
+    th { background:#eee; }
+  </style>
+</head>
+<body>
+
+<h1>Registro de Servicos</h1>
+
+<form id="formServico">
+  <label>Local</label>
+  <input type="text" id="local" required />
+
+  <label>Data</label>
+  <input type="date" id="data" required />
+
+  <label>Serviço realizado</label>
+  <textarea id="servico" required></textarea>
+
+  <button type="submit">Registrar Serviço</button>
+</form>
+
+<div class="relatorio">
+  <h2>Relatório por Período</h2>
+
+  <label>Data inicial</label>
+  <input type="date" id="dataInicio" />
+
+  <label>Data final</label>
+  <input type="date" id="dataFim" />
+
+  <button onclick="gerarRelatorio()">Gerar Relatório</button>
+  <button onclick="exportarJSON()">Salvar em arquivo JSON</button>
+  <button onclick="gerarPDF()">Gerar PDF</button>
+
+  <table id="tabelaRelatorio">
+    <thead>
+      <tr>
+        <th>Data</th>
+        <th>Local</th>
+        <th>Serviço</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+  let servicos = JSON.parse(localStorage.getItem('servicos')) || [];
+  let ultimoRelatorio = [];
+
+  document.getElementById('formServico').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const registro = {
+      local: document.getElementById('local').value,
+      data: document.getElementById('data').value,
+      servico: document.getElementById('servico').value
+    };
+
+    servicos.push(registro);
+    localStorage.setItem('servicos', JSON.stringify(servicos));
+    this.reset();
+    alert('Serviço registrado com sucesso!');
+  });
+
+  function gerarRelatorio() {
+    const inicio = document.getElementById('dataInicio').value;
+    const fim = document.getElementById('dataFim').value;
+    const tbody = document.querySelector('#tabelaRelatorio tbody');
+    tbody.innerHTML = '';
+
+    ultimoRelatorio = servicos.filter(s => {
+      return (!inicio || s.data >= inicio) && (!fim || s.data <= fim);
+    });
+
+    ultimoRelatorio.forEach(s => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${s.data}</td><td>${s.local}</td><td>${s.servico}</td>`;
+      tbody.appendChild(tr);
+    });
+  }
+
+  function exportarJSON() {
+    const blob = new Blob([JSON.stringify(servicos, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'registro-servicos.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function gerarPDF() {
+    if (ultimoRelatorio.length === 0) {
+      alert('Gere o relatório antes de criar o PDF');
+      return;
+    }
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    let y = 10;
+
+    // Cabeçalho
+    doc.setFontSize(14);
+    doc.text('RELATÓRIO DE SERVIÇOS', 105, y, { align: 'center' });
+    y += 8;
+
+    doc.setFontSize(10);
+    doc.text('Empresa / Profissional:', 10, y);
+    doc.text('____________________________________', 45, y);
+    y += 6;
+    doc.text('Período:', 10, y);
+    doc.text(`${document.getElementById('dataInicio').value || '---'} até ${document.getElementById('dataFim').value || '---'}`, 45, y);
+    y += 10;
+
+    doc.line(10, y, 200, y);
+    y += 8;
+
+    // Conteúdo
+    doc.setFontSize(11);
+    ultimoRelatorio.forEach((s, i) => {
+      doc.text(`${i + 1}. Data: ${s.data}`, 10, y); y += 6;
+      doc.text(`   Local: ${s.local}`, 10, y); y += 6;
+      doc.text(`   Serviço: ${s.servico}`, 10, y); y += 8;
+
+      if (y > 260) {
+        doc.addPage();
+        y = 20;
+      }
+    });
+
+    // Assinatura
+    y += 15;
+    doc.line(60, y, 150, y);
+    y += 5;
+    doc.text('Assinatura do Responsável', 105, y, { align: 'center' });
+
+    doc.save('relatorio-servicos.pdf');
+  }
+</script>
+
+</body>
+</html>
